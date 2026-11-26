@@ -3,39 +3,49 @@
 from __future__ import annotations
 
 import os
-import ssl
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
+from urllib.parse import quote
 
 import pytest
 from livekit.agents import NOT_GIVEN, ChatContext
 from livekit.agents.llm import ToolError
 
-from agent import _SSL_CONTEXT, Assistant, build_realtime_model
+from agent import Assistant
 from browser import (
     BrowserState,
     JarvisData,
     build_browser_agent,
     build_mock_browser_agent,
 )
-from browser.agent import SharedToolset, build_browser_instructions
+from browser.agent import (
+    _PRINT_ACTIONS,
+    _TEXT_ACTIONS,
+    SharedToolset,
+    _language_code,
+    _normalize_action_arguments,
+    _normalize_choice,
+    build_browser_instructions,
+)
 from browser.backend import LazyMCPBrowserBackend
 from browser.config import (
     PLAYWRIGHT_MCP_VERSION,
     allowed_domains_from_env,
+    external_browser_enabled,
     mcp_command,
     require_approval,
 )
 from browser.policy import (
-    MAX_SNAPSHOT_CHARS,
+    MAX_INSPECTION_CHARS,
     compact_result,
     domain_allowed,
     is_exposed_tool,
     is_extended_tool,
     url_host,
 )
+from browser.window import _action_to_show_command
 
 
 @dataclass
@@ -97,9 +107,34 @@ async def test_assistant_attaches_browser_tools_without_handoff() -> None:
 
     ids = {tool.id for tool in assistant.tools}
     assert "search_web" in ids
-    assert {"browser_search", "browser_open", "browser_act", "browser_read"} <= ids
+    assert {
+        "browser_search",
+        "browser_open",
+        "browser_act",
+        "browser_read",
+        "browser_print",
+        "browser_translate",
+        "browser_text",
+        "browser_control",
+    } <= ids
     assert not ({"browser_find", "browser_snapshot"} & ids)
     assert "control_browser" not in ids
+    assert "browser_finish" not in ids
+
+
+@pytest.mark.asyncio
+async def test_assistant_exposes_approval_tools_when_required() -> None:
+    """Approval-sensitive actions stay on the main agent, never a handoff."""
+    browser_agent = await build_mock_browser_agent(require_approval=True)
+    browser_tools = [
+        tool
+        for tool in browser_agent.tools
+        if getattr(tool, "id", None) != "browser_finish"
+    ]
+    assistant = Assistant(browser_tools=browser_tools, require_browser_approval=True)
+
+    ids = {tool.id for tool in assistant.tools}
+    assert {"browser_stage_submit", "confirm_browser_action"} <= ids
     assert "browser_finish" not in ids
 
 
@@ -115,11 +150,28 @@ async def test_assistant_prompt_includes_browser_rules() -> None:
     assert "open only the first result" in prompt
     assert "browser_search" in prompt
     assert "browser_read" in prompt
-    assert "more than one read tool per page" in prompt
+    assert "a repeat read on an unchanged page returns" in prompt
+    assert "cached refs" in prompt
     assert "never use search_web after a browser search" in prompt
+    assert "do not call browser_open with the url" in prompt
+    assert "browser_navigate_back" in prompt
+    assert "browser_history_forward" in prompt
+    assert "browser_tabs" in prompt
+    assert "browser_window" in prompt
+    assert "browser_control" in prompt
+    assert "browser_print" in prompt
+    assert "browser_translate" in prompt
+    assert "browser_text" in prompt
+    assert "copy_paste" in prompt
+    assert "incognito" in prompt
+    assert "close_existing" in prompt
+    assert "show_all_bookmarks" not in prompt
+    assert "show_bookmarks" in prompt
+    assert "duckduckgo_home" in prompt
+    assert "alt+arrowright" in prompt
     assert "do not open the browser until the user asks" in prompt
     assert '{"target": "e205"}' in prompt
-    assert "correct bad click arguments using the reference" in prompt
+    assert "bare html tag" in prompt
 
 
 @pytest.mark.asyncio
@@ -154,27 +206,47 @@ async def test_build_browser_agent_defers_playwright_until_browser_command(
     assert "Opened example.com" in result
 
 
-def test_realtime_model_reuses_prebuilt_ssl_context(monkeypatch) -> None:
-    def fail(*_args: Any, **_kwargs: Any):
-        raise AssertionError("SSL context must be built once at import time")
+@pytest.mark.asyncio
+async def test_lazy_browser_backend_closes_server_and_rejects_late_calls() -> None:
+    class FakeToolset:
+        def __init__(self) -> None:
+            self.closed = False
 
-    monkeypatch.setattr(ssl, "create_default_context", fail)
-    model = build_realtime_model()
-    options = model._opts.http_options
+        async def aclose(self) -> None:
+            self.closed = True
 
-    assert options.client_args["verify"] is _SSL_CONTEXT
-    assert options.async_client_args["verify"] is _SSL_CONTEXT
-    assert options.async_client_args["ssl"] is _SSL_CONTEXT
+    class FakeServer:
+        def __init__(self) -> None:
+            self.close_count = 0
 
+        async def aclose(self) -> None:
+            self.close_count += 1
 
-def test_realtime_model_uses_tuned_gemini_server_vad() -> None:
-    model = build_realtime_model()
-    detection = model._opts.realtime_input_config.automatic_activity_detection
+    calls: list[dict[str, Any]] = []
 
-    assert detection.disabled is False
-    assert detection.silence_duration_ms == 500
-    assert detection.start_of_speech_sensitivity.name.endswith("_HIGH")
-    assert detection.end_of_speech_sensitivity.name.endswith("_HIGH")
+    async def navigate(arguments: dict[str, Any]) -> str:
+        calls.append(arguments)
+        return "Opened example.com"
+
+    core = FakeToolset()
+    server = FakeServer()
+
+    async def starter() -> tuple[object, object, dict[str, Any]]:
+        return core, FakeToolset(), {"browser_navigate": navigate}
+
+    backend = LazyMCPBrowserBackend(_starter=starter)
+    backend._server = server
+
+    result = await backend.call("browser_navigate", {"url": "https://example.com"})
+    await backend.close()
+
+    assert result == "Opened example.com"
+    assert calls == [{"url": "https://example.com"}]
+    assert core.closed is True
+    assert server.close_count == 1
+
+    with pytest.raises(ToolError, match="browser session has ended"):
+        await backend.call("browser_navigate", {"url": "https://example.com"})
 
 
 @pytest.mark.asyncio
@@ -195,16 +267,16 @@ async def test_browser_read_inspects_page_once_until_it_changes() -> None:
     first = await browser_read(ctx)
     repeated = await browser_read(ctx)
 
-    assert "contact form" in first
-    assert "already been inspected" in repeated
-    assert "call browser_act now" in repeated
+    assert "Full name" in first
+    assert "Cached inspection of the current page" in repeated
+    assert "Use an exact ref below" in repeated
     assert [call["tool"] for call in agent._backend.calls] == ["browser_snapshot"]
 
     agent._backend.inspected = False
     agent._state.record("browser_click", {}, approved=True)
     third = await browser_read(ctx)
 
-    assert "contact form" in third
+    assert "Full name" in third
     assert [call["tool"] for call in agent._backend.calls] == [
         "browser_snapshot",
         "browser_snapshot",
@@ -243,15 +315,15 @@ async def test_browser_read_uses_playwright_find_text_argument() -> None:
 
     result = await browser_read(ctx, "Python")
 
-    assert "contact form" in result
+    assert "Full name" in result
     assert agent._backend.calls == [
         {"tool": "browser_find", "arguments": {"text": "Python"}}
     ]
 
 
 def test_assistant_inherits_session_model_so_handoffs_keep_a_model() -> None:
-    # A per-agent realtime model is lost on handoff because a realtime provider
-    # session cannot be moved to another active agent.
+    # Provider nodes belong to the AgentSession, so an agent handed off inside
+    # that session keeps using its LLM, STT, and TTS.
     assert Assistant().llm is NOT_GIVEN
 
 
@@ -263,7 +335,7 @@ def test_snapshot_results_keep_enough_context_for_element_refs() -> None:
 
     output = compact_result(result)  # type: ignore[arg-type]
 
-    assert output.startswith("x" * MAX_SNAPSHOT_CHARS)
+    assert output.startswith("x" * MAX_INSPECTION_CHARS)
     assert output.endswith("[truncated]")
 
 
@@ -275,6 +347,13 @@ def test_policy_exposes_only_safe_and_extended_tools() -> None:
     assert not is_exposed_tool("browser_evaluate")
 
     assert is_extended_tool("browser_cookie_set")
+    assert not is_extended_tool("browser_new_window")
+    assert not is_extended_tool("browser_incognito")
+    assert not is_extended_tool("browser_zoom")
+    assert not is_extended_tool("browser_settings")
+    assert not is_extended_tool("browser_show_bookmarks")
+    assert not is_extended_tool("browser_print")
+    assert not is_extended_tool("browser_clipboard")
     assert not is_extended_tool("browser_click")
     assert not is_extended_tool("browser_navigate_back")
     assert not is_extended_tool("browser_run_code_unsafe")
@@ -310,6 +389,38 @@ def test_config_launches_visible_isolated_browser_by_default(monkeypatch) -> Non
 
     monkeypatch.setenv("JARVIS_BROWSER_MCP_COMMAND", "playwright-mcp")
     assert mcp_command()[0] == "playwright-mcp"
+
+
+def test_config_can_attach_to_an_external_chromium_browser(monkeypatch) -> None:
+    monkeypatch.setenv("JARVIS_BROWSER_MCP_COMMAND", "npx")
+    monkeypatch.setenv("JARVIS_BROWSER_CDP_ENDPOINT", "http://localhost:9222")
+    monkeypatch.setenv("JARVIS_BROWSER_HEADLESS", "1")
+
+    command, args = mcp_command()
+
+    assert command == "npx"
+    assert external_browser_enabled() is True
+    assert args[args.index("--cdp-endpoint") + 1] == "http://localhost:9222"
+    assert "--isolated" not in args
+    assert "--headless" not in args
+
+    monkeypatch.setenv("JARVIS_BROWSER_CDP_ENDPOINT", "")
+    assert external_browser_enabled() is False
+    assert "--isolated" in mcp_command()[1]
+
+
+def test_config_can_launch_a_specific_browser_executable(monkeypatch) -> None:
+    monkeypatch.setenv("JARVIS_BROWSER_MCP_COMMAND", "npx")
+    monkeypatch.delenv("JARVIS_BROWSER_CDP_ENDPOINT", raising=False)
+    monkeypatch.setenv(
+        "JARVIS_BROWSER_EXECUTABLE_PATH", "C:/Program Files/DuckDuckGo/DuckDuckGo.exe"
+    )
+
+    command, args = mcp_command()
+
+    assert command == "npx"
+    assert args[args.index("--executable-path") + 1].endswith("DuckDuckGo.exe")
+    assert "--isolated" in args
 
 
 def test_approval_mode_defaults_to_immediate(monkeypatch) -> None:
@@ -435,7 +546,7 @@ async def test_browser_search_navigates_directly_for_allowed_domain() -> None:
 
     result = await agent.browser_search(ctx, "coffee")
 
-    assert "Page title: Example Domain" in result
+    assert "Page title: python news at DuckDuckGo" in result
     assert state.pending is None
     assert ctx.filler_calls == []
     assert agent._backend.calls[0]["arguments"]["url"].endswith("q=coffee")
@@ -485,6 +596,358 @@ async def test_local_form_fill_does_not_need_approval() -> None:
     assert "Mock form action completed" in result
     assert state.pending is None
     assert agent._backend.calls[-1]["tool"] == "browser_fill_form"
+
+
+def test_browser_action_arguments_are_repaired_from_cached_refs() -> None:
+    snapshot = (
+        '- combobox "Search privately" [ref=e17]\n'
+        '- link "Python News - Example Site" [ref=e131]\n'
+        '- button "Submit" [ref=e9]\n'
+    )
+
+    empty_click = _normalize_action_arguments(
+        "browser_click", {}, snapshot, "Open the first link"
+    )
+    bare_tag = _normalize_action_arguments(
+        "browser_click", {"target": "h3"}, snapshot, "Open the first link"
+    )
+    stale_ref = _normalize_action_arguments(
+        "browser_click", {"ref": "f5e131"}, snapshot
+    )
+    empty_type = _normalize_action_arguments(
+        "browser_type",
+        {"index": 0, "text_to_type": "LiveKit Cloud"},
+        snapshot,
+    )
+    selector = _normalize_action_arguments(
+        "browser_click",
+        {"selector": "getByRole('link', { name: 'Python News' })"},
+        snapshot,
+    )
+    element_label = _normalize_action_arguments(
+        "browser_click", {"element": "Submit"}, snapshot
+    )
+
+    assert empty_click == {"target": "e131"}
+    assert bare_tag == {"target": "e131"}
+    assert stale_ref == {"target": "e131"}
+    assert empty_type == {"target": "e17", "text": "LiveKit Cloud"}
+    assert selector == {"target": "getByRole('link', { name: 'Python News' })"}
+    assert element_label == {"target": "e9"}
+    assert _normalize_action_arguments("browser_press_key", {"keyName": "Enter"}) == {
+        "key": "Enter"
+    }
+    assert _normalize_action_arguments("browser_press_key", {"key": "forward"}) == {
+        "key": "Alt+ArrowRight"
+    }
+    assert _normalize_action_arguments("browser_press_key", {"key": "redo"}) == {
+        "key": "Control+y"
+    }
+
+
+@pytest.mark.asyncio
+async def test_browser_act_supports_tabs_and_history_aliases() -> None:
+    state = BrowserState(allowed_domains={"duckduckgo.com"})
+    agent = await build_mock_browser_agent(state=state)
+    ctx = _context()
+
+    await agent.browser_search(ctx, "python news")
+
+    back_result = await agent.browser_act(
+        ctx, "browser_history_back", {}, "change", "undo the page navigation"
+    )
+    assert "Navigated back" in back_result
+    assert any(call["tool"] == "browser_navigate_back" for call in agent._backend.calls)
+
+    forward_result = await agent.browser_act(
+        ctx, "browser_history_forward", {}, "change", "redo the page navigation"
+    )
+    forward_call = next(
+        call
+        for call in agent._backend.calls
+        if call["tool"] == "browser_press_key"
+        and call["arguments"].get("key") == "Alt+ArrowRight"
+    )
+    assert "completed" in forward_result
+    assert forward_call["arguments"] == {"key": "Alt+ArrowRight"}
+
+    tab_result = await agent.browser_act(
+        ctx,
+        "browser_tabs",
+        {"action": "new", "url": "https://example.com"},
+        "change",
+        "open a new tab",
+    )
+    tab_call = next(
+        call for call in agent._backend.calls if call["tool"] == "browser_tabs"
+    )
+    assert tab_call["arguments"] == {
+        "action": "new",
+        "url": "https://example.com",
+    }
+    assert "tab" in tab_result.lower()
+    assert any(item.get("action") == "new" for item in state.audit)
+
+
+@pytest.mark.asyncio
+async def test_browser_window_tool_handles_mock_backend() -> None:
+    agent = await build_mock_browser_agent()
+    browser_window = next(tool for tool in agent.tools if tool.id == "browser_window")
+
+    result = await browser_window(_context(), "maximize")
+
+    assert result == "Mock browser window action completed: maximize."
+
+
+@pytest.mark.asyncio
+async def test_browser_control_opens_new_window_without_closing_others() -> None:
+    state = BrowserState()
+    agent = await build_mock_browser_agent(state=state, require_approval=False)
+    ctx = _context()
+
+    result = await agent.browser_control(ctx, "new_window")
+
+    assert "windows stayed open" in result
+    call = agent._backend.calls[-1]
+    assert call["tool"] == "browser_new_window"
+    assert call["arguments"] == {"close_existing": False}
+    assert agent._backend.window_count == 2
+    assert state.audit[-1]["close_existing"] is False
+    assert state.pending is None
+
+
+@pytest.mark.asyncio
+async def test_browser_control_closes_other_windows_only_when_explicit() -> None:
+    state = BrowserState()
+    agent = await build_mock_browser_agent(state=state, require_approval=False)
+    ctx = _context()
+
+    result = await agent.browser_control(
+        ctx,
+        "new_window",
+        url="https://example.com",
+        close_existing=True,
+    )
+
+    assert "other window(s)" in result
+    call = agent._backend.calls[-1]
+    assert call["tool"] == "browser_new_window"
+    assert call["arguments"]["close_existing"] is True
+    assert call["arguments"]["url"] == "https://example.com"
+    assert agent._backend.window_count == 1
+    assert state.audit[-1]["close_existing"] is True
+    assert "example.com" in state.allowed_domains
+
+
+@pytest.mark.asyncio
+async def test_browser_control_handles_incognito_zoom_and_ui_actions() -> None:
+    state = BrowserState()
+    agent = await build_mock_browser_agent(state=state, require_approval=False)
+    ctx = _context()
+
+    incognito = await agent.browser_control(ctx, "incognito")
+    zoom = await agent.browser_control(ctx, "zoom", direction="out")
+    settings = await agent.browser_control(ctx, "settings")
+    downloads = await agent.browser_control(ctx, "downloads")
+    history = await agent.browser_control(ctx, "history")
+
+    assert "incognito" in incognito.lower()
+    assert agent._backend.incognito_open is True
+    assert "zoom out" in zoom.lower()
+    assert agent._backend.zoom_level == "90%"
+    assert "settings" in settings.lower()
+    assert "downloads" in downloads.lower()
+    assert "history" in history.lower()
+    assert [call["tool"] for call in agent._backend.calls] == [
+        "browser_incognito",
+        "browser_zoom",
+        "browser_settings",
+        "browser_downloads",
+        "browser_history",
+    ]
+    assert {item["tool"] for item in state.audit} >= {
+        "browser_incognito",
+        "browser_zoom",
+        "browser_settings",
+        "browser_downloads",
+        "browser_history",
+    }
+
+
+@pytest.mark.asyncio
+async def test_browser_control_bookmarks_current_page_and_lists_all() -> None:
+    state = BrowserState(allowed_domains={"example.com"})
+    agent = await build_mock_browser_agent(state=state, require_approval=False)
+    ctx = _context()
+
+    await agent.browser_open(ctx, "https://example.com")
+    added = await agent.browser_control(ctx, "add_bookmark")
+    listed = await agent.browser_control(ctx, "show_bookmarks")
+
+    assert "bookmark added" in added.lower()
+    assert "1 bookmark(s)" in listed
+    assert agent._backend.bookmarks == ["https://example.com"]
+    assert [item["tool"] for item in state.audit][-2:] == [
+        "browser_add_bookmark",
+        "browser_show_bookmarks",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_browser_control_duckduckgo_commands_use_the_search_engine() -> None:
+    state = BrowserState()
+    agent = await build_mock_browser_agent(state=state, require_approval=False)
+    ctx = _context()
+
+    search = await agent.browser_control(ctx, "duckduckgo_search", query="python news")
+    home = await agent.browser_control(ctx, "duckduckgo_home")
+
+    assert "DuckDuckGo" in search
+    assert "DuckDuckGo" in home
+    navigations = [
+        call["arguments"]["url"]
+        for call in agent._backend.calls
+        if call["tool"] == "browser_navigate"
+    ]
+    assert navigations[0].endswith("q=python+news")
+    assert navigations[-1] == "https://duckduckgo.com/"
+    assert "duckduckgo.com" in state.allowed_domains
+
+
+@pytest.mark.asyncio
+async def test_browser_control_stages_window_closing_when_approval_required() -> None:
+    state = BrowserState()
+    agent = await build_mock_browser_agent(state=state, require_approval=True)
+    ctx = _context()
+
+    result = await agent.browser_control(ctx, "new_window", close_existing=True)
+
+    assert result is None
+    assert agent._backend.calls == []
+    assert state.pending is not None
+    assert state.pending.tool_name == "browser_new_window"
+    assert state.pending.arguments == {"close_existing": True}
+    assert "close all other windows" in state.pending.description
+
+    ctx.session.history.add_message(role="user", content="Yes, close them")
+    confirmed = await agent.confirm_browser_action(ctx, 1, True)
+
+    assert "new browser window" in confirmed.lower()
+    assert agent._backend.window_count == 1
+    assert state.pending is None
+
+
+@pytest.mark.asyncio
+async def test_browser_control_rejects_unknown_commands_and_non_web_urls() -> None:
+    agent = await build_mock_browser_agent(require_approval=False)
+    ctx = _context()
+
+    with pytest.raises(ToolError, match="Unsupported browser control"):
+        await agent.browser_control(ctx, "dance")
+
+    with pytest.raises(ToolError, match="http"):
+        await agent.browser_control(ctx, "new_window", url="ftp://example.com")
+
+    assert agent._backend.calls == []
+
+
+def test_window_action_commands() -> None:
+    assert _action_to_show_command("minimize") == 6
+    assert _action_to_show_command("maximise") == 3
+    assert _action_to_show_command("focus") == 9
+
+    with pytest.raises(ValueError, match="Unsupported window action"):
+        _action_to_show_command("dance")
+
+
+@pytest.mark.asyncio
+async def test_browser_act_unwraps_nested_calls_and_repairs_missing_target() -> None:
+    state = BrowserState(allowed_domains={"duckduckgo.com"})
+    agent = await build_mock_browser_agent(state=state)
+    ctx = _context()
+
+    await agent.browser_search(ctx, "python news")
+
+    result = await agent.browser_act(
+        ctx,
+        "browser_act",
+        {
+            "tool_name": "browser_click",
+            "arguments": {},
+            "reason": "open the first link",
+        },
+        "change",
+        "open the first link",
+    )
+
+    assert "Mock click completed" in result
+    click_call = next(
+        call for call in agent._backend.calls if call["tool"] == "browser_click"
+    )
+    assert click_call["arguments"] == {"target": "e131"}
+    click_audit = next(item for item in state.audit if item["tool"] == "browser_click")
+    assert click_audit["target"] == "e131"
+
+
+@pytest.mark.asyncio
+async def test_browser_act_repairs_bare_tag_and_empty_type_target() -> None:
+    state = BrowserState(allowed_domains={"duckduckgo.com"})
+    agent = await build_mock_browser_agent(state=state)
+    ctx = _context()
+
+    await agent.browser_search(ctx, "python news")
+
+    type_result = await agent.browser_act(
+        ctx,
+        "browser_type",
+        {"text": "LiveKit Cloud"},
+        "read",
+        "type into the search box",
+    )
+    assert "Mock form action completed" in type_result
+    assert agent._backend.calls[-1]["arguments"] == {
+        "target": "e17",
+        "text": "LiveKit Cloud",
+    }
+
+    await agent.browser_read(ctx)
+
+    click_result = await agent.browser_act(
+        ctx,
+        "browser_click",
+        {"target": "h3"},
+        "change",
+        "open the first link",
+    )
+    assert "Mock click completed" in click_result
+    click_call = next(
+        call for call in agent._backend.calls if call["tool"] == "browser_click"
+    )
+    assert click_call["arguments"] == {"target": "e131"}
+
+
+@pytest.mark.asyncio
+async def test_browser_act_converts_single_field_fill_form_to_type() -> None:
+    state = BrowserState(allowed_domains={"example.com"})
+    agent = await build_mock_browser_agent(state=state)
+    ctx = _context()
+
+    await agent.browser_open(ctx, "https://example.com")
+
+    result = await agent.browser_act(
+        ctx,
+        "browser_fill_form",
+        {"target": "e3", "value": "Alex Morgan"},
+        "read",
+        "fill the Full name field",
+    )
+
+    assert "Mock form action completed" in result
+    type_call = next(
+        call for call in agent._backend.calls if call["tool"] == "browser_type"
+    )
+    assert type_call["arguments"] == {"target": "e3", "text": "Alex Morgan"}
+    assert not any(call["tool"] == "browser_fill_form" for call in agent._backend.calls)
 
 
 @pytest.mark.asyncio
@@ -598,7 +1061,7 @@ async def test_immediate_mode_search_navigates_without_approval() -> None:
 
     result = await agent.browser_search(ctx, "latest python news")
 
-    assert "Page title: Example Domain" in result
+    assert "Page title: python news at DuckDuckGo" in result
     assert state.pending is None
     assert ctx.session.replies == []
     assert "duckduckgo.com" in agent._backend.calls[0]["arguments"]["url"]
@@ -656,3 +1119,255 @@ def test_default_browser_command_is_npx() -> None:
     command, args = mcp_command()
     if command == "npx":
         assert args[0] == "-y"
+
+
+def test_new_browser_action_choices_are_normalized() -> None:
+    assert _normalize_choice("Ctrl+P", _PRINT_ACTIONS) == "open"
+    assert _normalize_choice("press print", _PRINT_ACTIONS) == "print"
+    assert _normalize_choice("highlight", _TEXT_ACTIONS) == "select"
+    assert _normalize_choice("copy and paste", _TEXT_ACTIONS) == "copy_paste"
+    assert _language_code("Spanish") == "es"
+    assert _language_code("Japanese") == "ja"
+    assert _language_code("zh-TW") == "zh-tw"
+
+    with pytest.raises(ToolError, match="Unsupported action"):
+        _normalize_choice("dance", _PRINT_ACTIONS)
+    with pytest.raises(ToolError, match="Unsupported translation language"):
+        _language_code("Klingon")
+
+
+@pytest.mark.asyncio
+async def test_browser_print_opens_dialog_then_approves_real_print() -> None:
+    state = BrowserState(allowed_domains=set())
+    agent = await build_mock_browser_agent(state=state, require_approval=True)
+    ctx = _context()
+
+    opened = await agent.browser_print(ctx, "open")
+
+    assert "print dialog opened" in opened.lower()
+    assert agent._backend.print_actions == ["open"]
+    assert state.pending is None
+    assert ctx.session.replies == []
+
+    staged = await agent.browser_print(ctx, "print")
+
+    assert staged is None
+    assert agent._backend.print_actions == ["open"]
+    assert state.pending is not None
+    assert state.pending.tool_name == "browser_print"
+    assert state.pending.arguments == {"action": "print"}
+    assert "press the browser Print button" in ctx.session.replies[-1].instructions
+    assert ctx.session.replies[-1].tool_choice == "none"
+
+    ctx.session.history.add_message(role="user", content="Yes, print it")
+    result = await agent.confirm_browser_action(ctx, 1, True)
+
+    assert "Print button pressed" in result
+    assert agent._backend.print_actions == ["open", "print"]
+    assert state.pending is None
+    assert state.audit[-1]["confirmed"] is True
+
+
+@pytest.mark.asyncio
+async def test_browser_print_runs_immediately_when_approval_is_off() -> None:
+    state = BrowserState()
+    agent = await build_mock_browser_agent(state=state, require_approval=False)
+    ctx = _context()
+
+    result = await agent.browser_print(ctx, "print")
+
+    assert "Print button pressed" in result
+    assert agent._backend.print_actions == ["print"]
+    assert state.pending is None
+    assert ctx.session.replies == []
+
+
+@pytest.mark.asyncio
+async def test_browser_translate_opens_google_translate_for_current_page() -> None:
+    state = BrowserState(allowed_domains={"example.com"})
+    agent = await build_mock_browser_agent(state=state, require_approval=False)
+    ctx = _context()
+
+    await agent.browser_open(ctx, "https://example.com/story")
+    result = await agent.browser_translate(ctx, "Spanish")
+
+    assert "Page title: Example Domain" in result
+    navigation = next(
+        call
+        for call in agent._backend.calls
+        if call["tool"] == "browser_navigate"
+        and "translate.google.com" in call["arguments"]["url"]
+    )
+    url = navigation["arguments"]["url"]
+    assert url.startswith("https://translate.google.com/translate?")
+    assert "tl=es" in url
+    assert quote("https://example.com/story", safe="") in url
+    assert any(
+        item.get("description") == "translate the current page to Spanish"
+        for item in state.audit
+    )
+
+
+@pytest.mark.asyncio
+async def test_browser_translate_stages_new_translation_domain() -> None:
+    state = BrowserState(allowed_domains={"example.com"})
+    agent = await build_mock_browser_agent(state=state, require_approval=True)
+    ctx = _context()
+
+    await agent.browser_open(ctx, "https://example.com/story")
+    navigations_before = sum(
+        call["tool"] == "browser_navigate" for call in agent._backend.calls
+    )
+    result = await agent.browser_translate(ctx, "Spanish")
+
+    assert result is None
+    assert agent._backend.calls[-1]["tool"] == "browser_snapshot"
+    assert (
+        sum(call["tool"] == "browser_navigate" for call in agent._backend.calls)
+        == navigations_before
+    )
+    assert state.pending is not None
+    assert state.pending.tool_name == "browser_navigate"
+    assert "translate.google.com" in state.pending.arguments["url"]
+    assert ctx.session.replies[-1].tool_choice == "none"
+
+    ctx.session.history.add_message(role="user", content="Yes, translate it")
+    confirmed = await agent.confirm_browser_action(ctx, 1, True)
+
+    assert "Opened" in confirmed
+    assert "translate.google.com" in agent._backend.current_url
+    assert "translate.google.com" in state.allowed_domains
+    assert state.pending is None
+
+
+@pytest.mark.asyncio
+async def test_browser_text_selects_copies_and_pastes_exact_text() -> None:
+    state = BrowserState(allowed_domains={"example.com"})
+    agent = await build_mock_browser_agent(state=state, require_approval=True)
+    ctx = _context()
+
+    await agent.browser_open(ctx, "https://example.com/story")
+    selected = await agent.browser_text(
+        ctx, "highlight", "illustrative examples", target="e1"
+    )
+
+    assert "Selected" in selected
+    assert agent._backend.selected_text == "illustrative examples"
+    evaluation = next(
+        call for call in agent._backend.calls if call["tool"] == "browser_evaluate"
+    )
+    assert evaluation["arguments"]["target"] == "e1"
+    assert "illustrative examples" in evaluation["arguments"]["function"]
+
+    copied = await agent.browser_text(ctx, "copy", "illustrative examples")
+
+    assert "copy completed" in copied.lower()
+    assert agent._backend.clipboard_text == "illustrative examples"
+    copy_call = next(
+        call
+        for call in agent._backend.calls
+        if call["tool"] == "browser_clipboard"
+        and call["arguments"].get("action") == "copy"
+    )
+    assert copy_call["arguments"]["text"] == "illustrative examples"
+
+    pasted = await agent.browser_text(ctx, "paste")
+
+    assert "paste completed" in pasted.lower()
+    assert agent._backend.paste_count == 1
+    assert state.pending is None
+    assert ctx.session.replies == []
+
+
+@pytest.mark.asyncio
+async def test_browser_text_copy_paste_uses_one_command() -> None:
+    agent = await build_mock_browser_agent()
+    ctx = _context()
+
+    result = await agent.browser_text(ctx, "copy and paste", "Example Domain")
+
+    assert "copy completed" in result.lower()
+    assert "paste completed" in result.lower()
+    assert agent._backend.selected_text == "Example Domain"
+    assert agent._backend.clipboard_text == "Example Domain"
+    assert agent._backend.paste_count == 1
+    assert [call["tool"] for call in agent._backend.calls] == [
+        "browser_evaluate",
+        "browser_clipboard",
+        "browser_clipboard",
+    ]
+    copy_call = agent._backend.calls[1]
+    assert copy_call["arguments"] == {
+        "action": "copy",
+        "text": "Example Domain",
+    }
+
+
+@pytest.mark.asyncio
+async def test_browser_text_requires_text_for_selection_and_selection_for_copy() -> (
+    None
+):
+    agent = await build_mock_browser_agent()
+    ctx = _context()
+
+    with pytest.raises(ToolError, match="exact text"):
+        await agent.browser_text(ctx, "select")
+    assert agent._backend.calls == []
+
+    with pytest.raises(ToolError, match="No text is highlighted"):
+        await agent.browser_text(ctx, "copy")
+    assert [call["tool"] for call in agent._backend.calls] == ["browser_evaluate"]
+
+
+@pytest.mark.asyncio
+async def test_browser_text_does_not_copy_missing_text() -> None:
+    agent = await build_mock_browser_agent()
+    agent._backend.missing_texts = ["Not on this page"]
+    ctx = _context()
+
+    with pytest.raises(ToolError, match="not found"):
+        await agent.browser_text(ctx, "copy", "Not on this page")
+
+    assert agent._backend.clipboard_text == ""
+    assert all(call["tool"] != "browser_clipboard" for call in agent._backend.calls)
+
+
+@pytest.mark.asyncio
+async def test_browser_text_copies_user_highlighted_text_without_text_arg() -> None:
+    agent = await build_mock_browser_agent()
+    agent._backend.user_selection = "my hand-picked phrase"
+    ctx = _context()
+
+    result = await agent.browser_text(ctx, "copy")
+
+    assert "copy completed" in result.lower()
+    assert agent._backend.clipboard_text == "my hand-picked phrase"
+    read_call = next(
+        call for call in agent._backend.calls if call["tool"] == "browser_evaluate"
+    )
+    assert read_call["arguments"]["element"] == "Jarvis selection read"
+    copy_call = next(
+        call
+        for call in agent._backend.calls
+        if call["tool"] == "browser_clipboard"
+        and call["arguments"].get("action") == "copy"
+    )
+    assert copy_call["arguments"]["text"] == "my hand-picked phrase"
+
+
+@pytest.mark.asyncio
+async def test_browser_text_paste_focuses_target_before_pasting() -> None:
+    agent = await build_mock_browser_agent()
+    agent._backend.clipboard_text = "queued text"
+    ctx = _context()
+
+    result = await agent.browser_text(ctx, "paste", target="e5")
+
+    assert "paste completed" in result.lower()
+    assert [call["tool"] for call in agent._backend.calls] == [
+        "browser_click",
+        "browser_clipboard",
+    ]
+    assert agent._backend.calls[0]["arguments"] == {"target": "e5"}
+    assert agent._backend.calls[1]["arguments"] == {"action": "paste"}
+    assert agent._backend.paste_count == 1

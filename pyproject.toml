@@ -12,7 +12,7 @@ dependencies = [
     "certifi",
     "ddgs>=9.16.1",
     "langchain-community>=0.4.2",
-    "livekit-agents[google,images,mcp]~=1.8",
+    "livekit-agents[google,images,mcp,openai]~=1.8",
     "livekit-plugins-ai-coustics~=0.3",
     "python-dotenv",
 ]

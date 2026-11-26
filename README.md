@@ -116,22 +116,37 @@ To check a change turn by turn without a live session, use the [agent debugger](
 
 To debug a running agent, open it in the [Agent Console](https://docs.livekit.io/testing/agent-console/). It shows events, tool calls, and model timing as you talk to the agent. To stream logs from a deployed agent, run `lk agent logs`.
 
+## Voice
+
+Jarvis's active voice is locked in [`src/voice_config.py`](src/voice_config.py). It uses `gemini-3.8-live` through the direct Google plugin with voice `Charon`, the lowest-pitch clearly male voice from the live auditions in [`voice_samples/google`](voice_samples/google/README.txt). The agent instructions ask for measured British butler diction. The earlier `en-gb-concierge-1` setting was rejected because it sounded too high/feminine in the live room; every `en-GB` voice measured high in the same realtime audition. This is a temporary fallback because LiveKit Inference credits and the OpenAI account credits were both exhausted. The previously auditioned OpenAI `ash` voice remains the preferred voice if OpenAI billing is restored; see [`voice_samples/realtime`](voice_samples/realtime/README.txt). The model consumes microphone audio and publishes speech frames directly; there is no separate STT, LLM, or TTS stage, so responses start streaming as soon as the provider produces audio. Set `GOOGLE_API_KEY` in `.env.local`; usage is billed to that Google account instead of LiveKit Inference.
+
+If the opening line stalls before audio starts, Jarvis interrupts that generation and retries it instead of waiting for the frontend to disconnect. Likewise, if Gemini hears a user turn but never starts a reply, Jarvis asks once for a response rather than leaving the user in silence.
+
+If a provider returns a permanent billing/quota error, the supervisor logs it once and stops restarting the session instead of looping.
+
 ## Browser control
 
-Jarvis uses `search_web` for quick spoken facts and a small browser tool surface for everything on screen: `browser_search`, `browser_open`, `browser_read`, `browser_act`, and `browser_enable_extended`. `browser_read` is guarded to one inspection per page, and the raw Playwright read tools are never exposed to the model. The browser tools are attached to the main agent before the session starts. A handoff would force Gemini to rebuild its realtime provider session, which adds several seconds of silence and can clip the agent's sentences, so browser tasks never hand off.
+Jarvis uses `search_web` for quick spoken facts and a small browser tool surface for everything on screen: `browser_search`, `browser_open`, `browser_read`, `browser_act`, `browser_print`, `browser_translate`, `browser_text`, `browser_control`, `browser_window`, and `browser_enable_extended`. `browser_read` is guarded to one inspection per page, and the raw Playwright read tools are never exposed to the model. The browser tools are attached to the main agent before the session starts. A handoff would rebuild the realtime provider connection, which adds several seconds of silence and can clip the agent's sentences, so browser tasks never hand off.
 
-Ask Jarvis to "search the web for X" and it opens a real results page in a visible browser window on your laptop, leaving it open so you can see it. Nothing opens at session start: the Playwright process and browser window launch only on your first browser command. `browser_search` handles the search URL; `browser_open` is for a site you name directly. Follow-up commands such as "open the first link" use the page already on screen — Jarvis inspects it once and clicks without stopping for a confirmation. Once launched, the browser process stays open for the whole conversation and closes when the job ends.
+Ask Jarvis to "search the web for X" and it opens a real results page in a visible browser window on your laptop, leaving it open so you can see it. Nothing opens at session start: the Playwright process and browser window launch only on your first browser command. `browser_search` handles the search URL; `browser_open` is for a site you name directly. Follow-up commands such as "open the first link" use the page already on screen — Jarvis inspects it once and clicks without stopping for a confirmation.
 
-For latency, Jarvis uses Gemini's built-in server-side voice detection with high start/end sensitivity and a 500 ms silence window. The separate LiveKit `TurnDetector` is not used because the Gemini realtime plugin ignores it while server-side VAD is enabled. A small delay between consecutive utterances keeps tool replies and spoken summaries from running together.
+`browser_control` handles window-level commands through the visible browser's own shortcuts: a new window keeps current windows open unless you explicitly say to close them, plus incognito/private windows, zoom, settings, bookmarks, downloads, history, and DuckDuckGo home/search. These act on the real browser UI, not just on a page. Once launched, the browser process stays open for the whole conversation and closes when the job ends.
 
-Browser actions run immediately by default. Set `JARVIS_BROWSER_REQUIRE_APPROVAL=1` to restore the stricter read-back-and-confirm gate, where navigations, clicks, and submits wait for a fresh spoken approval.
+`browser_print` opens the real print dialog with Control+P and, on the print command, presses the focused Print button. `browser_translate` opens Google Translate on the page currently on screen in the language you name. `browser_text` highlights the exact words you give, copies that same text to the clipboard, and can copy text you highlighted yourself when you omit the words. It pastes into the field you have focused, or into a field you name by ref; it can also copy and paste in one command. All three wait for the real tool result before Jarvis reports success, and pressing Print still goes through the spoken approval gate when that mode is enabled.
+
+For latency, Gemini Live's built-in VAD owns turn boundaries and interruptions, as in JarvisV3. LiveKit's separate `TurnDetector` and STT endpointing are not used. Consecutive utterances have no added delay, so reply audio streams as soon as it arrives. Tool behavior is set to `BLOCKING`, so Jarvis waits for the real tool result before reporting an action as done.
+
+Browser actions run immediately by default. Set `JARVIS_BROWSER_REQUIRE_APPROVAL=1` to restore the stricter read-back-and-confirm gate, where navigations, clicks, submits, and window changes wait for a fresh spoken approval.
 
 Safety rules for Phase 0:
 
 - Browsers are headed (visible) by default with an isolated profile and no unrestricted file access. Set `JARVIS_BROWSER_HEADLESS=1` on servers with no display; the deployed image does this for you.
+- Without CDP, Jarvis only controls its own Playwright window, so "close other windows" never touches your personal browser windows.
 - `browser_run_code_unsafe` and `browser_evaluate` are never exposed.
 - `localhost`, `127.0.0.1`, and `duckduckgo.com` are pre-approved; change this with `JARVIS_BROWSER_ALLOWED_DOMAINS`.
 - Advanced network, storage, PDF, tracing, and testing tools stay hidden until the user asks for them via `browser_enable_extended`.
+
+To control your own Chromium-based browser, including the DuckDuckGo Browser, start it with remote debugging enabled and set `JARVIS_BROWSER_CDP_ENDPOINT=http://localhost:9222`. Jarvis attaches over CDP and skips the isolated and headless flags in that mode. Alternatively, set `JARVIS_BROWSER_EXECUTABLE_PATH` to launch a specific browser executable instead of Playwright's bundled Chromium. `JARVIS_BROWSER_PROCESS_HINTS` overrides which visible windows Jarvis is allowed to control.
 
 Locally, the MCP server starts with `npx` using the version pinned in `src/browser/config.py`, and `.env.local` sets `JARVIS_BROWSER_HEADLESS=0` so the window appears on your screen. The `Dockerfile` installs the same version globally and sets `JARVIS_BROWSER_MCP_COMMAND=playwright-mcp` plus `JARVIS_BROWSER_HEADLESS=1` for headless deployment. Simulations use a deterministic mock backend, so `scenarios.yaml` never visits real sites.
 

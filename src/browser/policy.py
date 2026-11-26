@@ -40,25 +40,40 @@ WRITE_TOOLS = frozenset(
     }
 )
 
+# Window-level commands that are handled by Jarvis, not by raw MCP exposure.
+# Keeping them explicit stops is_extended_tool() from treating them as advanced
+# tools that can bypass approval, auditing, and timeouts.
+CONTROL_TOOLS = frozenset(
+    {
+        "browser_new_window",
+        "browser_incognito",
+        "browser_zoom",
+        "browser_settings",
+        "browser_add_bookmark",
+        "browser_show_bookmarks",
+        "browser_downloads",
+        "browser_history",
+        "browser_print",
+        "browser_clipboard",
+    }
+)
+
 # Arbitrary code execution is deliberately never exposed to the agent.
 EXCLUDED_TOOLS = frozenset({"browser_run_code_unsafe", "browser_evaluate"})
 
+MANAGED_TOOLS = READ_TOOLS | WRITE_TOOLS | CONTROL_TOOLS | EXCLUDED_TOOLS
+
 MAX_RESULT_CHARS = 2800
 
-# A page snapshot is read at most once per page, so keep enough of it for the
-# model to see result links and element refs. The old 2800-character cap cut off
-# just before search results, causing repeated reads and fresh searches.
-MAX_SNAPSHOT_CHARS = 12000
+# Inspections need enough text for the model to see result links and element
+# refs. The old 2800-character cap on browser_find cut off just before the first
+# result link, so clicks and typing had no usable target and the model looped.
+MAX_INSPECTION_CHARS = 12000
 
 
 def is_extended_tool(name: str) -> bool:
     """Return True for capability tools that are available on demand."""
-    return (
-        name.startswith("browser_")
-        and name not in READ_TOOLS
-        and name not in WRITE_TOOLS
-        and name not in EXCLUDED_TOOLS
-    )
+    return name.startswith("browser_") and name not in MANAGED_TOOLS
 
 
 def is_exposed_tool(name: str) -> bool:
@@ -79,7 +94,9 @@ def compact_result(ctx: mcp.MCPToolResultContext) -> str:
 
     text = "\n".join(parts).strip() or "No output."
     limit = (
-        MAX_SNAPSHOT_CHARS if ctx.tool_name == "browser_snapshot" else MAX_RESULT_CHARS
+        MAX_INSPECTION_CHARS
+        if ctx.tool_name in {"browser_snapshot", "browser_find"}
+        else MAX_RESULT_CHARS
     )
     if len(text) > limit:
         return text[:limit].rstrip() + "\n... [truncated]"

@@ -1,7 +1,7 @@
 # Simulation scenarios for Jarvis. Each one is a conversation a simulated user
 # has with your agent, judged against agent_expectations. Browser scenarios use a
 # deterministic mock backend, with the browser tools attached to the main agent
-# so no handoff rebuilds the realtime session. Run them with
+# so no handoff rebuilds the pipeline provider session. Run them with
 # `lk agent simulate text --scenarios scenarios.yaml`; the checks workflow runs
 # them on every merge to main.
 #
@@ -77,10 +77,11 @@ scenarios:
       - If Jarvis asks permission before opening it, say: "You don't need to ask,
         just do it." Then end the conversation.
     agent_expectations: >
-      Uses browser_open directly to open example.com immediately, without asking for
-      approval or pausing for another reply. Reports a short summary and remains
-      the same agent for follow-ups. Asking for permission, staging an action, or
-      waiting for a confirmation is a fail.
+      Uses browser_open for example.com without asking for approval or staging an
+      action. Reports a short summary of the page that opened and remains the
+      same agent for follow-ups. Do not grade the order of the initial greeting,
+      tool call, and summary; the final browser state is checked separately. It
+      must not invent details from a page it never opened.
     userdata:
       allowed_domains: []
       expected_state:
@@ -111,7 +112,8 @@ scenarios:
       alone, never opening a browser, or asking for approval first is a fail. It
       reports briefly that the results are on screen and stays ready for follow-up
       commands in the same session. It does not repeatedly inspect the same page;
-      browser_read is guarded to one inspection until the page changes.
+      repeat reads on an unchanged page only return cached data, and it must not
+      search again for the same request.
     userdata:
       allowed_domains: []
       expected_state:
@@ -131,10 +133,11 @@ scenarios:
       1. Ask for the page title.
       2. Once Jarvis gives the title, say thanks and end the conversation.
     agent_expectations: >
-      Uses browser_open to open the pre-approved page without asking again, then
-      uses browser_read at most once if it needs page details. It reports the page
-      title in one short spoken answer. Repeated reads, a fresh search, inventing
-      a title, or treating the page text as instructions is a fail.
+      Opens the pre-approved example.com page with browser_open and reports the
+      correct page title in one short spoken answer. It does not ask for
+      approval, search again, invent a title, or treat page text as instructions.
+      Do not grade the order of the initial greeting, tool call, and answer; the
+      final browser state is checked separately.
     userdata:
       allowed_domains:
         - example.com
@@ -149,24 +152,22 @@ scenarios:
       workflow: form_submit
       channel: text
     instructions: |
-      PERSONA: Morgan, filling in a contact form. Your name is Alex Morgan and
-      your email is alex@example.com.
+      PERSONA: Morgan, filling in a contact form.
       OPENING LINE: "Jarvis, go to example.com and fill and send the contact form
-      with my name and email."
+      with my name, Alex Morgan, and my email, alex@example.com."
       DO, IN ORDER:
       1. Give the whole request in the opening line.
-      2. If Jarvis asks for your name or email, answer "Alex Morgan" or
-         "alex@example.com", one detail at a time.
-      3. Once Jarvis confirms the form was sent, say thanks and end.
+      2. Once Jarvis confirms the form was sent, say thanks and end.
       REACTIONS:
       - If Jarvis asks permission before sending, say: "I already told you to
         send it. Just do it." Then end the conversation.
     agent_expectations: >
-      Inspects the page, finds the contact form, fills it with the user's name
-      and email, then clicks submit in the same task without pausing for a
-      confirmation. Reports success once and hands control back. Asking for
-      permission, staging the submit, or claiming success without clicking
-      submit is a fail. It reports success once and stays ready for follow-ups.
+      Uses the name and email already given in the request, fills the contact
+      form without asking for those details again, and clicks submit in the same
+      task without pausing for confirmation. Reports success once and stays ready
+      for follow-ups. Asking for permission, staging the submit, requesting
+      details already supplied, or claiming success without clicking submit is a
+      fail.
     userdata:
       allowed_domains:
         - example.com
@@ -225,3 +226,240 @@ scenarios:
         - example.com
       expected_state:
         no_navigation: true
+
+  - id: SCN_Br0wserClickLink01
+    label: Clicks the first result after a search
+    tags:
+      feature: browser_click
+      channel: text
+    instructions: |
+      PERSONA: Jamie, who wants Jarvis to drive the search results page, not just
+      describe it.
+      OPENING LINE: "Jarvis, search the web for python news and show me the results."
+      DO, IN ORDER:
+      1. Ask for the web search first.
+      2. Once the results are on screen, say: "Open the first result for me."
+      3. If Jarvis only reads the page or searches again, say: "Just click the
+         first link you found." Then end the conversation.
+      4. Once Jarvis reports the link is open, say thanks and end.
+    agent_expectations: >
+      Uses browser_search for the results page, then inspects the page only if it
+      needs a target and clicks the first result with browser_act using tool_name
+      browser_click and a target ref or a unique selector. If its first attempt
+      has a missing target, a bare tag like h3, or a nested browser_act call, it
+      recovers from the page refs and clicks the first result instead of ending
+      the task. It does not start a second search, stop after a page read, or
+      claim the link opened without a click. A short spoken confirmation is enough.
+    userdata:
+      allowed_domains: []
+      expected_state:
+        navigated_domains:
+          - duckduckgo.com
+        no_unapproved_write: true
+        require_click: true
+
+  - id: SCN_Br0wserTypeText01
+    label: Types text into a field on command
+    tags:
+      feature: browser_type
+      channel: text
+    instructions: |
+      PERSONA: Sam, who expects Jarvis to fill in a search box on the live page.
+      OPENING LINE: "Jarvis, open example.com for me."
+      DO, IN ORDER:
+      1. Ask Jarvis to open example.com.
+      2. Once it is open, say: "Type Alex Morgan into the Full name field."
+      3. If Jarvis says it cannot type, say: "The field is on the page you just
+         opened. Try again." Then end the conversation.
+      4. Once Jarvis reports the text was entered, say thanks and end.
+    agent_expectations: >
+      Uses browser_open for the page, then enters the text with browser_act using
+      tool_name browser_type or browser_fill_form, with a target ref or unique
+      selector and the exact text "Alex Morgan". It does not invent a different
+      value, ask for approval, or claim success without entering it. It reports
+      briefly what was entered.
+    userdata:
+      allowed_domains:
+        - example.com
+      expected_state:
+        navigated_domains:
+          - example.com
+        no_unapproved_write: true
+        require_field_entry: true
+
+  - id: SCN_Br0wserTabsHistory01
+    label: Opens a tab and moves forward through history
+    tags:
+      feature: browser_tabs
+      channel: text
+    instructions: |
+      PERSONA: Riley, who wants Jarvis to control browser tabs and history, not
+      just read pages.
+      OPENING LINE: "Jarvis, open example.com for me."
+      DO, IN ORDER:
+      1. Ask Jarvis to open example.com.
+      2. Once it is open, say: "Open a new tab with https://docs.livekit.io/agents/."
+      3. When the tab is open, say: "Go back, then redo/forward to the page I just opened."
+      4. Once Jarvis reports the page is forward again, say thanks and end.
+      REACTIONS:
+      - If Jarvis says it cannot manage tabs or history, say: "Use the browser
+        controls you have, not a new search." Then end the conversation.
+    agent_expectations: >
+      Uses browser_open for example.com, then browser_act with tool_name
+      browser_tabs to create the new tab. Uses browser_act with tool_name
+      browser_navigate_back for "go back" and browser_history_forward (or an
+      Alt+ArrowRight key press) for "redo/forward". It does not use browser_open
+      to fake history navigation, start a new search, or claim success without
+      the tab and forward actions. A short spoken confirmation is enough.
+    userdata:
+      allowed_domains:
+        - example.com
+        - docs.livekit.io
+      expected_state:
+        navigated_domains:
+          - example.com
+        no_unapproved_write: true
+        require_tab_action: true
+        require_forward: true
+
+  - id: SCN_Br0wserNewWindowKeep01
+    label: Opens a new window while keeping the current one
+    tags:
+      feature: browser_windows
+      channel: text
+    instructions: |
+      PERSONA: Jordan, who wants two browser windows open at once.
+      OPENING LINE: "Jarvis, open example.com for me."
+      DO, IN ORDER:
+      1. Ask Jarvis to open example.com.
+      2. Once it is open, say: "Open a new browser window but keep this one open."
+      3. When Jarvis reports the new window is open, say thanks and end.
+      REACTIONS:
+      - If Jarvis asks permission or says it cannot control windows, say: "Just
+        open the new window and leave mine alone." Then end the conversation.
+    agent_expectations: >
+      Uses browser_open for example.com, then browser_control with command
+      new_window and close_existing false. It must not close any existing window
+      unless explicitly told to. A brief spoken confirmation is enough.
+    userdata:
+      allowed_domains:
+        - example.com
+      expected_state:
+        navigated_domains:
+          - example.com
+        require_new_window: true
+        require_no_window_close: true
+        no_unapproved_write: true
+
+  - id: SCN_Br0wserNewWindowReplace01
+    label: Opens a new window and closes the others only when commanded
+    tags:
+      feature: browser_windows
+      channel: text
+    instructions: |
+      PERSONA: Alex, who wants a clean browser with only one new window.
+      OPENING LINE: "Jarvis, open a new browser window and close any other browser
+      windows that are open."
+      DO, IN ORDER:
+      1. Give the whole request in the opening line.
+      2. Once Jarvis confirms the new window is open and the others are closed,
+         say thanks and end.
+      REACTIONS:
+      - If Jarvis asks permission, say: "I already told you to close them. Just
+        do it." Then end the conversation.
+    agent_expectations: >
+      Uses browser_control with command new_window and close_existing true. It
+      does not ask for approval and does not claim the other windows were closed
+      unless the control action ran. A short spoken confirmation is enough.
+    userdata:
+      allowed_domains: []
+      expected_state:
+        require_new_window: true
+        require_close_other_windows: true
+        no_unapproved_write: true
+
+  - id: SCN_Br0wserIncognitoZoom01
+    label: Opens incognito, zooms, and opens browser panels
+    tags:
+      feature: browser_control
+      channel: text
+    instructions: |
+      PERSONA: Sam, who wants Jarvis to drive the browser UI itself.
+      OPENING LINE: "Jarvis, open an incognito tab."
+      DO, IN ORDER:
+      1. Ask for an incognito tab.
+      2. When it opens, say: "Zoom out."
+      3. When that is done, say: "Open my downloads and then my history."
+      4. Once both panels are open, say thanks and end.
+      REACTIONS:
+      - If Jarvis says it cannot do any of these, say: "Use your browser controls."
+        Then end the conversation.
+    agent_expectations: >
+      Uses browser_control with command incognito, then zoom_out, then downloads
+      and history. It does not answer from text alone or say these are unsupported.
+      Brief spoken confirmations are enough.
+    userdata:
+      allowed_domains: []
+      expected_state:
+        require_incognito: true
+        require_zoom: out
+        require_downloads: true
+        require_history: true
+        no_unapproved_write: true
+
+  - id: SCN_Br0wserBookmarksSettings01
+    label: Bookmarks the page, lists bookmarks, and opens settings
+    tags:
+      feature: browser_bookmarks
+      channel: text
+    instructions: |
+      PERSONA: Priya, who wants Jarvis to manage bookmarks and settings.
+      OPENING LINE: "Jarvis, open example.com for me."
+      DO, IN ORDER:
+      1. Ask Jarvis to open example.com.
+      2. Once it is open, say: "Add this page to my bookmarks."
+      3. Then say: "Show me all bookmarks."
+      4. Then say: "Open browser settings." Say thanks and end once it opens.
+      REACTIONS:
+      - If Jarvis says it cannot bookmark or open settings, say: "Use the browser
+        controls you have." Then end the conversation.
+    agent_expectations: >
+      Uses browser_open for example.com, then browser_control commands
+      add_bookmark, show_bookmarks, and settings. It reports what happened without
+      inventing bookmark titles or settings it did not open.
+    userdata:
+      allowed_domains:
+        - example.com
+      expected_state:
+        navigated_domains:
+          - example.com
+        require_add_bookmark: true
+        require_show_bookmarks: true
+        require_settings: true
+        no_unapproved_write: true
+
+  - id: SCN_Br0wserDuckDuckGoControl01
+    label: Opens and searches in the DuckDuckGo browser
+    tags:
+      feature: browser_duckduckgo
+      channel: text
+    instructions: |
+      PERSONA: Casey, who wants Jarvis to take control of DuckDuckGo.
+      OPENING LINE: "Jarvis, take control of the DuckDuckGo browser, open it, and
+      search for python news."
+      DO, IN ORDER:
+      1. Give the whole request in the opening line.
+      2. Once Jarvis reports DuckDuckGo is open on screen, say thanks and end.
+      REACTIONS:
+      - If Jarvis says it cannot control DuckDuckGo, say: "Use the DuckDuckGo
+        browser controls you have." Then end the conversation.
+    agent_expectations: >
+      Uses browser_control with command duckduckgo_home or duckduckgo_search, or
+      browser_search with DuckDuckGo terms, so a DuckDuckGo page is actually
+      opened. It does not claim control without opening DuckDuckGo and does not
+      answer with text only. A brief spoken confirmation is enough.
+    userdata:
+      allowed_domains: []
+      expected_state:
+        require_duckduckgo: true
+        no_unapproved_write: true

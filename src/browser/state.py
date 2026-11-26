@@ -27,6 +27,12 @@ PAGE_CHANGE_TOOLS = frozenset(
         "browser_file_upload",
         "browser_handle_dialog",
         "browser_tabs",
+        "browser_new_window",
+        "browser_incognito",
+        "browser_settings",
+        "browser_show_bookmarks",
+        "browser_downloads",
+        "browser_history",
     }
 )
 
@@ -69,6 +75,12 @@ class BrowserState:
             {
                 "tool": tool_name,
                 "url": arguments.get("url"),
+                "target": arguments.get("target"),
+                "key": arguments.get("key"),
+                "action": arguments.get("action"),
+                "arguments": dict(arguments),
+                "direction": arguments.get("direction"),
+                "close_existing": arguments.get("close_existing"),
                 "description": description,
                 "approved": approved,
                 "confirmed": confirmed,

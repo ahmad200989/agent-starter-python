@@ -14,6 +14,7 @@ DEFAULT_ALLOWED_DOMAINS = "localhost,127.0.0.1,duckduckgo.com"
 # Where browser_search takes the user when they ask to "search the web". The
 # results page is left visible on screen so the user can watch the search.
 SEARCH_URL_TEMPLATE = "https://duckduckgo.com/?q={query}"
+DUCKDUCKGO_HOME_URL = "https://duckduckgo.com/"
 
 
 def _env_flag(name: str, *, default: bool = True) -> bool:
@@ -44,11 +45,30 @@ def mcp_command() -> tuple[str, list[str]]:
         else []
     )
 
-    flags = ["--isolated", "--ignore-roots"]
-    if _env_flag("JARVIS_BROWSER_HEADLESS", default=False):
+    # An external CDP endpoint lets Jarvis drive the user's real Chromium-based
+    # browser (Chrome, Edge, or DuckDuckGo Browser) instead of its own isolated
+    # automation profile. Set it after launching that browser with
+    # --remote-debugging-port=9222.
+    cdp_endpoint = os.getenv("JARVIS_BROWSER_CDP_ENDPOINT", "").strip()
+    executable_path = os.getenv("JARVIS_BROWSER_EXECUTABLE_PATH", "").strip()
+    flags = ["--ignore-roots"]
+    if cdp_endpoint:
+        flags.extend(["--cdp-endpoint", cdp_endpoint])
+    else:
+        flags.append("--isolated")
+        if executable_path:
+            # Lets Jarvis launch a specific Chromium-based browser, including the
+            # DuckDuckGo Browser, instead of Playwright's bundled Chromium.
+            flags.extend(["--executable-path", executable_path])
+    if _env_flag("JARVIS_BROWSER_HEADLESS", default=False) and not cdp_endpoint:
         flags.insert(0, "--headless")
 
     return command, [*args, *flags, "--config", str(MCP_CONFIG_PATH)]
+
+
+def external_browser_enabled() -> bool:
+    """Whether Jarvis is attached to a user-owned browser over CDP."""
+    return bool(os.getenv("JARVIS_BROWSER_CDP_ENDPOINT", "").strip())
 
 
 def require_approval() -> bool:

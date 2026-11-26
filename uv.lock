@@ -20,8 +20,8 @@ dependencies = [
     { name = "certifi" },
     { name = "ddgs" },
     { name = "langchain-community" },
-    { name = "livekit-agents", version = "1.8.11", source = { registry = "https://pypi.org/simple" }, extra = ["google", "images", "mcp"], marker = "python_full_version < '3.11'" },
-    { name = "livekit-agents", version = "1.8.13", source = { registry = "https://pypi.org/simple" }, extra = ["google", "images", "mcp"], marker = "python_full_version >= '3.11'" },
+    { name = "livekit-agents", version = "1.8.11", source = { registry = "https://pypi.org/simple" }, extra = ["google", "images", "mcp", "openai"], marker = "python_full_version < '3.11'" },
+    { name = "livekit-agents", version = "1.8.13", source = { registry = "https://pypi.org/simple" }, extra = ["google", "images", "mcp", "openai"], marker = "python_full_version >= '3.11'" },
     { name = "livekit-plugins-ai-coustics" },
     { name = "python-dotenv" },
 ]
@@ -38,7 +38,7 @@ requires-dist = [
     { name = "certifi" },
     { name = "ddgs", specifier = ">=9.16.1" },
     { name = "langchain-community", specifier = ">=0.4.2" },
-    { name = "livekit-agents", extras = ["google", "images", "mcp"], specifier = "~=1.8" },
+    { name = "livekit-agents", extras = ["google", "images", "mcp", "openai"], specifier = "~=1.8" },
     { name = "livekit-plugins-ai-coustics", specifier = "~=0.3" },
     { name = "python-dotenv" },
 ]
@@ -1854,6 +1854,9 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+codecs = [
+    { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" } },
+]
 google = [
     { name = "livekit-plugins-google", version = "1.8.11", source = { registry = "https://pypi.org/simple" } },
 ]
@@ -1862,6 +1865,9 @@ images = [
 ]
 mcp = [
     { name = "mcp" },
+]
+openai = [
+    { name = "livekit-plugins-openai", version = "1.8.11", source = { registry = "https://pypi.org/simple" } },
 ]
 
 [[package]]
@@ -1916,6 +1922,10 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+codecs = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
 google = [
     { name = "livekit-plugins-google", version = "1.8.13", source = { registry = "https://pypi.org/simple" } },
 ]
@@ -1924,6 +1934,9 @@ images = [
 ]
 mcp = [
     { name = "mcp" },
+]
+openai = [
+    { name = "livekit-plugins-openai", version = "1.8.13", source = { registry = "https://pypi.org/simple" } },
 ]
 
 [[package]]
@@ -2068,6 +2081,43 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/0d/ae/60cde3f68c9edf5815abab5c77b8c6e240c7fcb2c83f492eb74ed03a7e24/livekit_plugins_google-1.8.13.tar.gz", hash = "sha256:48473c8875fbd4ec29aa14a44d3a30b6bc948173cffe4f4608a579e46bd98965", size = 74865, upload-time = "2026-11-18T21:39:13.374Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/11/00/43684c6f744597a66989bff4f09b4e8bb0ede8d10f2d5627e8ef2bee7fa2/livekit_plugins_google-1.8.13-py3-none-any.whl", hash = "sha256:abb7dadf007aa87127704de8125d43d2cbfbeaad36400ac0d708adf6a2365124", size = 85260, upload-time = "2026-11-18T21:39:12.12Z" },
+]
+
+[[package]]
+name = "livekit-plugins-openai"
+version = "1.8.11"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version < '3.11'",
+]
+dependencies = [
+    { name = "httpx2", version = "2.14.0", source = { registry = "https://pypi.org/simple" } },
+    { name = "livekit-agents", version = "1.8.11", source = { registry = "https://pypi.org/simple" }, extra = ["codecs", "images"] },
+    { name = "openai" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f4/46/cdd0b4cecdc044579f8ed4930f3280c6863b8214c3bda3e5d53b137d3b13/livekit_plugins_openai-1.8.11.tar.gz", hash = "sha256:836438cf2205574a58ce53ef017764a44be18e4c5b3098abd9e6b99615fedb90", size = 41022, upload-time = "2026-11-05T19:47:07.228Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/86/34/1d3f9d34a38d27664f4c3beeeb4d250de1fa3bbd9f9687b9566bf7c07490/livekit_plugins_openai-1.8.11-py3-none-any.whl", hash = "sha256:6248971cd957a651d4f7a0b05beef36ea4b155d0ffa37982ffdc2b782688b918", size = 48647, upload-time = "2026-11-05T19:47:05.902Z" },
+]
+
+[[package]]
+name = "livekit-plugins-openai"
+version = "1.8.13"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.14'",
+    "python_full_version == '3.13.*'",
+    "python_full_version == '3.12.*'",
+    "python_full_version == '3.11.*'",
+]
+dependencies = [
+    { name = "httpx2", version = "2.16.2", source = { registry = "https://pypi.org/simple" } },
+    { name = "livekit-agents", version = "1.8.13", source = { registry = "https://pypi.org/simple" }, extra = ["codecs", "images"] },
+    { name = "openai" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/44/cb/d7722c08d6d837e69eac6d21f2084480f7c6de32335db186da214414892b/livekit_plugins_openai-1.8.13.tar.gz", hash = "sha256:e302bc030412812fbb4b7285996dc3ff893b1405674b420dce1bb2c1905c4ca8", size = 41007, upload-time = "2026-11-18T21:40:17.354Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/bf/b9/54dd399f145a4cf567f04eec527a2462940d7b4e1fe427772a0909adea1f/livekit_plugins_openai-1.8.13-py3-none-any.whl", hash = "sha256:81e803a4ca189d3a575c95a1c684a163c4c53a2d6915c68bcf8aeac3eccdf58e", size = 48637, upload-time = "2026-11-18T21:40:15.833Z" },
 ]
 
 [[package]]
