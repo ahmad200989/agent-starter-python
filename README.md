@@ -116,6 +116,25 @@ To check a change turn by turn without a live session, use the [agent debugger](
 
 To debug a running agent, open it in the [Agent Console](https://docs.livekit.io/testing/agent-console/). It shows events, tool calls, and model timing as you talk to the agent. To stream logs from a deployed agent, run `lk agent logs`.
 
+## Browser control
+
+Jarvis uses `search_web` for quick spoken facts and a small browser tool surface for everything on screen: `browser_search`, `browser_open`, `browser_read`, `browser_act`, and `browser_enable_extended`. `browser_read` is guarded to one inspection per page, and the raw Playwright read tools are never exposed to the model. The browser tools are attached to the main agent before the session starts. A handoff would force Gemini to rebuild its realtime provider session, which adds several seconds of silence and can clip the agent's sentences, so browser tasks never hand off.
+
+Ask Jarvis to "search the web for X" and it opens a real results page in a visible browser window on your laptop, leaving it open so you can see it. Nothing opens at session start: the Playwright process and browser window launch only on your first browser command. `browser_search` handles the search URL; `browser_open` is for a site you name directly. Follow-up commands such as "open the first link" use the page already on screen — Jarvis inspects it once and clicks without stopping for a confirmation. Once launched, the browser process stays open for the whole conversation and closes when the job ends.
+
+For latency, Jarvis uses Gemini's built-in server-side voice detection with high start/end sensitivity and a 500 ms silence window. The separate LiveKit `TurnDetector` is not used because the Gemini realtime plugin ignores it while server-side VAD is enabled. A small delay between consecutive utterances keeps tool replies and spoken summaries from running together.
+
+Browser actions run immediately by default. Set `JARVIS_BROWSER_REQUIRE_APPROVAL=1` to restore the stricter read-back-and-confirm gate, where navigations, clicks, and submits wait for a fresh spoken approval.
+
+Safety rules for Phase 0:
+
+- Browsers are headed (visible) by default with an isolated profile and no unrestricted file access. Set `JARVIS_BROWSER_HEADLESS=1` on servers with no display; the deployed image does this for you.
+- `browser_run_code_unsafe` and `browser_evaluate` are never exposed.
+- `localhost`, `127.0.0.1`, and `duckduckgo.com` are pre-approved; change this with `JARVIS_BROWSER_ALLOWED_DOMAINS`.
+- Advanced network, storage, PDF, tracing, and testing tools stay hidden until the user asks for them via `browser_enable_extended`.
+
+Locally, the MCP server starts with `npx` using the version pinned in `src/browser/config.py`, and `.env.local` sets `JARVIS_BROWSER_HEADLESS=0` so the window appears on your screen. The `Dockerfile` installs the same version globally and sets `JARVIS_BROWSER_MCP_COMMAND=playwright-mcp` plus `JARVIS_BROWSER_HEADLESS=1` for headless deployment. Simulations use a deterministic mock backend, so `scenarios.yaml` never visits real sites.
+
 ## Using coding agents
 
 This project works with coding agents like [Claude Code](https://claude.com/product/claude-code), [Cursor](https://www.cursor.com/), and [Codex](https://openai.com/codex/).

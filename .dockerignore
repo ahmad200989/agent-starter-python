@@ -21,6 +21,7 @@ venv/
 .cache/
 .pytest_cache/
 .ruff_cache/
+.playwright-mcp/
 coverage/
 
 # Logs and temp files

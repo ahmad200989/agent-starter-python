@@ -19,6 +19,32 @@ ENV UV_COMPILE_BYTECODE=1
 ENV HF_HOME=/app/.cache/huggingface
 ENV TORCH_HOME=/app/.cache/torch
 
+# Browser control: Node 20+ is required by Playwright MCP. Install it globally in
+# the shared base stage so both the build and runtime images have the same tooling.
+ARG PLAYWRIGHT_MCP_VERSION=0.0.86
+ARG PLAYWRIGHT_VERSION=1.66.0-alpha-2026-11-18
+ENV PLAYWRIGHT_MCP_VERSION=${PLAYWRIGHT_MCP_VERSION} \
+    PLAYWRIGHT_VERSION=${PLAYWRIGHT_VERSION} \
+    PLAYWRIGHT_BROWSERS_PATH=/app/.cache/ms-playwright \
+    JARVIS_BROWSER_MCP_COMMAND=playwright-mcp \
+    JARVIS_BROWSER_HEADLESS=1
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates \
+      curl \
+      gnupg \
+  && install -m 0755 -d /etc/apt/keyrings \
+  && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
+      | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
+  && chmod a+r /etc/apt/keyrings/nodesource.gpg \
+  && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" \
+      > /etc/apt/sources.list.d/nodesource.list \
+  && apt-get update \
+  && apt-get install -y --no-install-recommends nodejs \
+  && npm install -g "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}" \
+  && npx --yes "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium \
+  && npm cache clean --force \
+  && rm -rf /var/lib/apt/lists/*
+
 # --- Build stage ---
 # Install dependencies, build native extensions, and prepare the application
 FROM base AS build
@@ -28,7 +54,7 @@ FROM base AS build
 # g++: C++ compiler needed for building Python packages with C++ extensions
 # python3-dev: Python development headers needed for compilation
 # We clean up the apt cache after installation to keep the image size down
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     g++ \
     python3-dev \

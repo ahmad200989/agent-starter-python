@@ -1,0 +1,435 @@
+- generic [active] [ref=f1e1]:
+  - generic [ref=f1e2]:
+    - generic [ref=f1e4]:
+      - generic [ref=f1e5]:
+        - generic [ref=f1e6]:
+          - link "DuckDuckGo home" [ref=f1e7] [cursor=pointer]:
+            - /url: /?kp=1
+            - generic [ref=f1e8]: DuckDuckGo
+          - generic [ref=f1e15]:
+            - combobox "Search privately" [ref=f1e17]: latest Python news
+            - button "Search" [ref=f1e19] [cursor=pointer]
+        - button "Open menu" [ref=f1e23] [cursor=pointer]
+      - navigation [ref=f1e31]:
+        - list [ref=f1e32]:
+          - listitem [ref=f1e33]:
+            - link [ref=f1e34] [cursor=pointer]:
+              - /url: /?q=latest+Python+news&ia=web
+              - strong [ref=f1e35]: All
+          - listitem [ref=f1e38]:
+            - link [ref=f1e39] [cursor=pointer]:
+              - /url: /?q=latest+Python+news&ia=images&iax=images
+              - strong [ref=f1e40]: Images
+          - listitem [ref=f1e41]:
+            - link [ref=f1e42] [cursor=pointer]:
+              - /url: /?q=latest+Python+news&ia=news&iar=news
+              - strong [ref=f1e43]: News
+          - listitem [ref=f1e44]:
+            - link [ref=f1e45] [cursor=pointer]:
+              - /url: /?q=latest+Python+news&ia=videos&iax=videos
+              - strong [ref=f1e46]: Videos
+          - listitem [ref=f1e47]:
+            - link [ref=f1e48] [cursor=pointer]:
+              - /url: /?q=latest+Python+news&iaxm=maps
+              - strong [ref=f1e49]: Maps
+        - list [ref=f1e50]:
+          - listitem [ref=f1e51]:
+            - link "Search Assist" [ref=f1e53] [cursor=pointer]:
+              - /url: /?q=latest+Python+news&ia=web&assist=true
+          - listitem [ref=f1e60]:
+            - link "Ask Duck.ai" [ref=f1e62] [cursor=pointer]:
+              - /url: /?q=latest+Python+news&ia=chat&entry=serp
+          - listitem [ref=f1e66]:
+            - button "Search Settings ✀" [ref=f1e68] [cursor=pointer]:
+              - generic [ref=f1e71]: Search Settings
+              - generic [ref=f1e72]: ✀
+    - generic [ref=f1e79]:
+      - navigation [ref=f1e81]:
+        - button [ref=f1e83] [cursor=pointer]:
+          - strong [ref=f1e90]: Private
+        - button [ref=f1e95] [cursor=pointer]:
+          - strong [ref=f1e98]: All regions
+        - button [ref=f1e102] [cursor=pointer]:
+          - strong [ref=f1e104]: Any time
+      - generic [ref=f1e108]:
+        - list [ref=f1e109]:
+          - listitem [ref=f1e110]:
+            - generic [ref=f1e618]:
+              - heading [level=2] [ref=f1e620]:
+                - link "News for latest Python news" [ref=f1e621] [cursor=pointer]:
+                  - /url: /?q=latest+Python+news&ia=news&iar=news
+              - list [ref=f1e631]:
+                - listitem [ref=f1e632] [cursor=pointer]:
+                  - link [ref=f1e633]:
+                    - /url: https://www.techrepublic.com/article/news-microsoft-agent-framework-pypi-credential-theft/
+                    - article [ref=f1e634]:
+                      - generic [ref=f1e636]:
+                        - 'heading "Microsoft Agent Framework Attack: Check These Two Python Package Versions" [level=3] [ref=f1e638]'
+                        - generic [ref=f1e640]:
+                          - generic [ref=f1e641]: 2 days ago
+                          - generic [ref=f1e643]:
+                            - generic [ref=f1e644]: TechRepublic
+                            - button "Menu" [ref=f1e648]
+                - listitem [ref=f1e651] [cursor=pointer]:
+                  - link [ref=f1e652]:
+                    - /url: https://www.techrepublic.com/article/news-stack-overflow-2026-javascript-rust-python/
+                    - article [ref=f1e653]:
+                      - generic [ref=f1e655]:
+                        - 'heading "Stack Overflow 2026: JavaScript Leads Usage, Python Tops Wish Lists" [level=3] [ref=f1e657]'
+                        - generic [ref=f1e659]:
+                          - generic [ref=f1e660]: 1 day ago
+                          - generic [ref=f1e662]:
+                            - generic [ref=f1e663]: TechRepublic
+                            - button "Menu" [ref=f1e667]
+              - link [ref=f1e672] [cursor=pointer]:
+                - /url: /?q=latest+Python+news&ia=news&iar=news
+                - strong [ref=f1e674]: More News
+              - generic [ref=f1e681]:
+                - text: Was this helpful?
+                - button "Positive feedback" [ref=f1e682] [cursor=pointer]
+                - button "Negative feedback" [ref=f1e686] [cursor=pointer]
+          - listitem [ref=f1e156]:
+            - article [ref=f1e157] [cursor=pointer]:
+              - button [ref=f1e159]
+              - generic [ref=f1e163]:
+                - link "Search domain python.org" [ref=f1e165]:
+                  - /url: /?q=latest%20Python%20news+site:www.python.org&kp=1
+                - generic [ref=f1e168]:
+                  - paragraph [ref=f1e169]: Python.org
+                  - link "https://www.python.org › blogs" [ref=f1e170]:
+                    - /url: https://www.python.org/blogs/
+                    - paragraph [ref=f1e172]:
+                      - generic [ref=f1e173]: https://www.python.org
+                      - generic [ref=f1e174]: › blogs
+              - heading [level=2] [ref=f1e176]:
+                - link "Our Blogs | Python.org" [ref=f1e177]:
+                  - /url: https://www.python.org/blogs/
+              - generic [ref=f1e182]:
+                - text: 4 days ago·
+                - generic [ref=f1e183]: News Python News PSF Newsletter PSF News PyCon US News Python Insider News from the Community Events Python Events User Group Events Python Events Archive User Group Events Archive Submit an Event Contributing Developer's Guide Issue Tracker python-dev list Core Mentorship Report a Security Issue Help & General Contact Diversity Initiatives ...
+          - listitem [ref=f1e184]:
+            - article [ref=f1e185] [cursor=pointer]:
+              - button [ref=f1e187]
+              - generic [ref=f1e191]:
+                - link "Search domain hackertab.dev" [ref=f1e193]:
+                  - /url: /?q=latest%20Python%20news+site:hackertab.dev&kp=1
+                - generic [ref=f1e196]:
+                  - paragraph [ref=f1e197]: hackertab.dev
+                  - link "https://hackertab.dev › topics › python" [ref=f1e198]:
+                    - /url: https://hackertab.dev/topics/python
+                    - paragraph [ref=f1e200]:
+                      - generic [ref=f1e201]: https://hackertab.dev
+                      - generic [ref=f1e202]: › topics › python
+              - heading [level=2] [ref=f1e204]:
+                - link "Python News for Developers - Tutorials, Tools & Releases" [ref=f1e205]:
+                  - /url: https://hackertab.dev/topics/python
+              - generic [ref=f1e210]:
+                - text: 2 days ago·
+                - generic [ref=f1e211]: Home / Python Python News for Developers Latest Python news, tutorials and tools Python powers everything from web APIs and automation to data science and AI, which is why its ecosystem moves so fast. Here we gather the latest Python articles, library releases and how-to guides, updated hourly. You will also find trending Python repositories on GitHub and upcoming Python conferences further ...
+          - listitem [ref=f1e212]:
+            - article [ref=f1e213] [cursor=pointer]:
+              - button [ref=f1e215]
+              - generic [ref=f1e219]:
+                - link "Search domain realpython.com" [ref=f1e221]:
+                  - /url: /?q=latest%20Python%20news+site:realpython.com&kp=1
+                - generic [ref=f1e224]:
+                  - paragraph [ref=f1e225]: Real Python
+                  - link "https://realpython.com › tutorials › news" [ref=f1e226]:
+                    - /url: https://realpython.com/tutorials/news/
+                    - paragraph [ref=f1e228]:
+                      - generic [ref=f1e229]: https://realpython.com
+                      - generic [ref=f1e230]: › tutorials › news
+              - heading [level=2] [ref=f1e232]:
+                - link "Python News - Real Python" [ref=f1e233]:
+                  - /url: https://realpython.com/tutorials/news/
+              - generic [ref=f1e238]:
+                - text: Feb 17, 2025·
+                - generic [ref=f1e239]: Follow the latest developments for core Python and its broader third-party ecosystem. Important Python news for you, curated by the Real Python team.
+          - listitem [ref=f1e240]:
+            - article [ref=f1e241] [cursor=pointer]:
+              - button [ref=f1e243]
+              - generic [ref=f1e247]:
+                - link "Search domain news.google.com" [ref=f1e249]:
+                  - /url: /?q=latest%20Python%20news+site:news.google.com&kp=1
+                - generic [ref=f1e252]:
+                  - paragraph [ref=f1e253]: Google News
+                  - link "https://news.google.com › topics › CAAqIQgKIhtDQkFTRGdvSUwyMHZNRFY2TVY4U0FtVnVLQUFQAQ?hl=en-US&ceid=US:en" [ref=f1e254]:
+                    - /url: https://news.google.com/topics/CAAqIQgKIhtDQkFTRGdvSUwyMHZNRFY2TVY4U0FtVnVLQUFQAQ?hl=en-US&ceid=US%3Aen
+                    - paragraph [ref=f1e256]:
+                      - generic [ref=f1e257]: https://news.google.com
+                      - generic [ref=f1e258]: › topics › CAAqIQgKIhtDQkFTRGdvSUwyMHZNRFY2TVY4U0FtVnVLQUFQAQ?hl=en-US&ceid=US:en
+              - heading [level=2] [ref=f1e260]:
+                - link "Google News - Python - Latest" [ref=f1e261]:
+                  - /url: https://news.google.com/topics/CAAqIQgKIhtDQkFTRGdvSUwyMHZNRFY2TVY4U0FtVnVLQUFQAQ?hl=en-US&ceid=US%3Aen
+              - generic [ref=f1e263]: Read full articles, watch videos, browse thousands of titles and more on the "Python" topic with Google News.
+          - listitem [ref=f1e268]:
+            - article [ref=f1e269] [cursor=pointer]:
+              - button [ref=f1e271]
+              - generic [ref=f1e275]:
+                - link "Search domain infoworld.com" [ref=f1e277]:
+                  - /url: /?q=latest%20Python%20news+site:www.infoworld.com&kp=1
+                - generic [ref=f1e280]:
+                  - paragraph [ref=f1e281]: InfoWorld
+                  - link "https://www.infoworld.com › python" [ref=f1e282]:
+                    - /url: https://www.infoworld.com/python/
+                    - paragraph [ref=f1e284]:
+                      - generic [ref=f1e285]: https://www.infoworld.com
+                      - generic [ref=f1e286]: › python
+              - heading [level=2] [ref=f1e288]:
+                - link "Python - InfoWorld" [ref=f1e289]:
+                  - /url: https://www.infoworld.com/python/
+              - generic [ref=f1e294]:
+                - text: Nov 6, 2026·
+                - generic [ref=f1e295]: Explore the new sampling profiler in Python 3.15, dive into no-impact Python profiling with the tprof library, see how Mojo 1.0 is taking shape, and more in our latest Python Report.
+          - listitem [ref=f1e296]:
+            - article [ref=f1e297] [cursor=pointer]:
+              - button [ref=f1e299]
+              - generic [ref=f1e303]:
+                - link "Search domain newsnow.com" [ref=f1e305]:
+                  - /url: /?q=latest%20Python%20news+site:www.newsnow.com&kp=1
+                - generic [ref=f1e308]:
+                  - paragraph [ref=f1e309]: NewsNow
+                  - link "https://www.newsnow.com › us › Tech › Cyber+Security › Python" [ref=f1e310]:
+                    - /url: https://www.newsnow.com/us/Tech/Cyber+Security/Python
+                    - paragraph [ref=f1e312]:
+                      - generic [ref=f1e313]: https://www.newsnow.com
+                      - generic [ref=f1e314]: › us › Tech › Cyber+Security › Python
+              - heading [level=2] [ref=f1e316]:
+                - link "Python News Today | Latest Python & PyPI News - NewsNow" [ref=f1e317]:
+                  - /url: https://www.newsnow.com/us/Tech/Cyber+Security/Python
+              - generic [ref=f1e322]:
+                - text: Nov 1, 2026·
+                - generic [ref=f1e323]: Our NewsNow Python news feed gathers the latest headlines on Python security, PyPI, releases, libraries and community news worldwide. It gives developers, security teams and data scientists a clear, up-to-date view of the Python ecosystem.
+          - listitem [ref=f1e324]:
+            - article [ref=f1e325] [cursor=pointer]:
+              - button [ref=f1e327]
+              - generic [ref=f1e331]:
+                - link "Search domain thehackernews.com" [ref=f1e333]:
+                  - /url: /?q=latest%20Python%20news+site:thehackernews.com&kp=1
+                - generic [ref=f1e336]:
+                  - paragraph [ref=f1e337]: The Hacker News
+                  - link "https://thehackernews.com › search › label › Python" [ref=f1e338]:
+                    - /url: https://thehackernews.com/search/label/Python
+                    - paragraph [ref=f1e340]:
+                      - generic [ref=f1e341]: https://thehackernews.com
+                      - generic [ref=f1e342]: › search › label › Python
+              - heading [level=2] [ref=f1e344]:
+                - link "Python — Latest News, Reports & Analysis | The Hacker News" [ref=f1e345]:
+                  - /url: https://thehackernews.com/search/label/Python
+              - generic [ref=f1e347]: Explore the latest news, real-world incidents, expert analysis, and trends in Python — only on The Hacker News, the leading cybersecurity and IT news platform.
+          - listitem [ref=f1e352]:
+            - article [ref=f1e353] [cursor=pointer]:
+              - button [ref=f1e355]
+              - generic [ref=f1e359]:
+                - link "Search domain python.org" [ref=f1e361]:
+                  - /url: /?q=latest%20Python%20news+site:www.python.org&kp=1
+                - generic [ref=f1e364]:
+                  - paragraph [ref=f1e365]: Python.org
+                  - link "https://www.python.org › downloads › latest" [ref=f1e366]:
+                    - /url: https://www.python.org/downloads/latest/
+                    - paragraph [ref=f1e368]:
+                      - generic [ref=f1e369]: https://www.python.org
+                      - generic [ref=f1e370]: › downloads › latest
+              - heading [level=2] [ref=f1e372]:
+                - link "Python Release Python 3.15.2 | Python.org" [ref=f1e373]:
+                  - /url: https://www.python.org/downloads/latest/
+              - generic [ref=f1e378]:
+                - text: Oct 25, 2026·
+                - generic [ref=f1e379]: Python 3.15.2 is an expedited security release and the second maintenance release of 3.15, containing around 130 bugfixes, build improvements and documentation changes from 70 contributors since 3.15.1.
+          - listitem [ref=f1e380]:
+            - article [ref=f1e381] [cursor=pointer]:
+              - button [ref=f1e383]
+              - generic [ref=f1e387]:
+                - link "Search domain daily.dev" [ref=f1e389]:
+                  - /url: /?q=latest%20Python%20news+site:daily.dev&kp=1
+                - generic [ref=f1e392]:
+                  - paragraph [ref=f1e393]: daily.dev
+                  - link "https://daily.dev › blog › best-sources-python-news" [ref=f1e394]:
+                    - /url: https://daily.dev/blog/best-sources-python-news/
+                    - paragraph [ref=f1e396]:
+                      - generic [ref=f1e397]: https://daily.dev
+                      - generic [ref=f1e398]: › blog › best-sources-python-news
+              - heading [level=2] [ref=f1e400]:
+                - link "The best sources for Python news in 2026 - daily.dev" [ref=f1e401]:
+                  - /url: https://daily.dev/blog/best-sources-python-news/
+              - generic [ref=f1e406]:
+                - text: Oct 16, 2026·
+                - generic [ref=f1e407]: "I'd start with 2 sources for Python news in 2026: Python Insider for official release and security notices, and PyCoder's Weekly for weekly ecosystem links. Subscribe to the first through RSS and the second by email. Then add sources based on what you need: tutorials, podcasts, Django updates, or community discussion."
+          - listitem [ref=f1e408]:
+            - article [ref=f1e409] [cursor=pointer]:
+              - button [ref=f1e411]
+              - generic [ref=f1e415]:
+                - link "Search domain bleepingcomputer.com" [ref=f1e417]:
+                  - /url: /?q=latest%20Python%20news+site:www.bleepingcomputer.com&kp=1
+                - generic [ref=f1e420]:
+                  - paragraph [ref=f1e421]: BleepingComputer
+                  - link "https://www.bleepingcomputer.com › tag › python" [ref=f1e422]:
+                    - /url: https://www.bleepingcomputer.com/tag/python/
+                    - paragraph [ref=f1e424]:
+                      - generic [ref=f1e425]: https://www.bleepingcomputer.com
+                      - generic [ref=f1e426]: › tag › python
+              - heading [level=2] [ref=f1e428]:
+                - link "Latest Python news - BleepingComputer" [ref=f1e429]:
+                  - /url: https://www.bleepingcomputer.com/tag/python/
+              - generic [ref=f1e431]: The latest news about Python Get a lifetime of ethical hacking and Python security training for $15 The Complete Ethical Hacking Course gives a strong introduction to cybersecurity with 29 hours ...
+          - listitem [ref=f1e436]:
+            - generic [ref=f1e695]:
+              - generic [ref=f1e696]:
+                - generic [ref=f1e698]:
+                  - text: Generate answer for
+                  - strong [ref=f1e699]: latest Python news
+                - generic [ref=f1e700]:
+                  - button "Learn more about Search Assist and Explore More" [ref=f1e701] [cursor=pointer]
+                  - button "Change Search Assist settings" [ref=f1e705] [cursor=pointer]
+              - button "Assist" [ref=f1e708] [cursor=pointer]: Search Assist
+          - listitem [ref=f1e440]:
+            - generic [ref=f1e442]:
+              - heading "Searches related to latest Python news" [level=2] [ref=f1e443]
+              - generic [ref=f1e447]:
+                - list [ref=f1e448]:
+                  - listitem [ref=f1e449]:
+                    - link "python latest update" [ref=f1e450] [cursor=pointer]:
+                      - /url: "?q=python%20latest%20update&origin=related&kp=1"
+                  - listitem [ref=f1e454]:
+                    - link "python news tutorials" [ref=f1e455] [cursor=pointer]:
+                      - /url: "?q=python%20news%20tutorials&origin=related&kp=1"
+                  - listitem [ref=f1e459]:
+                    - link "python release news" [ref=f1e460] [cursor=pointer]:
+                      - /url: "?q=python%20release%20news&origin=related&kp=1"
+                  - listitem [ref=f1e464]:
+                    - link "what's the latest python" [ref=f1e465] [cursor=pointer]:
+                      - /url: "?q=what%27s%20the%20latest%20python&origin=related&kp=1"
+                  - listitem [ref=f1e469]:
+                    - link "who updates python" [ref=f1e470] [cursor=pointer]:
+                      - /url: "?q=who%20updates%20python&origin=related&kp=1"
+                - list [ref=f1e474]:
+                  - listitem [ref=f1e475]:
+                    - link "what is latest python" [ref=f1e476] [cursor=pointer]:
+                      - /url: "?q=what%20is%20latest%20python&origin=related&kp=1"
+                  - listitem [ref=f1e480]:
+                    - link "python weekly news" [ref=f1e481] [cursor=pointer]:
+                      - /url: "?q=python%20weekly%20news&origin=related&kp=1"
+                  - listitem [ref=f1e485]:
+                    - link "what's new in python" [ref=f1e486] [cursor=pointer]:
+                      - /url: "?q=what%27s%20new%20in%20python&origin=related&kp=1"
+                  - listitem [ref=f1e490]:
+                    - link "python news for developers" [ref=f1e491] [cursor=pointer]:
+                      - /url: "?q=python%20news%20for%20developers&origin=related&kp=1"
+                  - listitem [ref=f1e495]:
+                    - link "how to use newsapi" [ref=f1e496] [cursor=pointer]:
+                      - /url: "?q=how%20to%20use%20newsapi&origin=related&kp=1"
+              - generic [ref=f1e504]:
+                - text: Was this helpful?
+                - button "Positive feedback" [ref=f1e505] [cursor=pointer]
+                - button "Negative feedback" [ref=f1e509] [cursor=pointer]
+        - button "More results" [ref=f1e515] [cursor=pointer]
+    - list [ref=f1e518]:
+      - button "Close menu" [ref=f1e519] [cursor=pointer]
+      - list [ref=f1e523]:
+        - listitem [ref=f1e524]: Search
+        - listitem [ref=f1e525]:
+          - link "Homepage" [ref=f1e526] [cursor=pointer]:
+            - /url: https://start.duckduckgo.com/
+        - listitem [ref=f1e527]:
+          - link "Themes" [ref=f1e528] [cursor=pointer]:
+            - /url: /settings#appearance
+        - listitem [ref=f1e529]:
+          - link "Settings" [ref=f1e530] [cursor=pointer]:
+            - /url: /settings
+      - list [ref=f1e531]:
+        - listitem [ref=f1e532]: Share Feedback
+        - listitem [ref=f1e533]:
+          - generic [ref=f1e536]:
+            - button "Positive feedback" [ref=f1e537] [cursor=pointer]
+            - button "Negative feedback" [ref=f1e541] [cursor=pointer]
+      - list [ref=f1e545]:
+        - listitem [ref=f1e546]: Downloads
+        - listitem [ref=f1e547]:
+          - link "iOS Browser" [ref=f1e548] [cursor=pointer]:
+            - /url: https://apps.apple.com/app/duckduckgo-private-browser/id663592361?platform=iphone&pt=866401&mt=8&ct=serp-atb-serp
+        - listitem [ref=f1e549]:
+          - link "Android Browser" [ref=f1e550] [cursor=pointer]:
+            - /url: https://play.google.com/store/apps/details?id=com.duckduckgo.mobile.android&referrer=utm_campaign%3Dserp-atb-serp%26origin%3Dfunnel_playstore_searchresults
+        - listitem [ref=f1e551]:
+          - link "Mac Browser" [ref=f1e552] [cursor=pointer]:
+            - /url: /mac?origin=funnel_browser_searchresults
+        - listitem [ref=f1e553]:
+          - link "Windows Browser" [ref=f1e554] [cursor=pointer]:
+            - /url: /windows?origin=funnel_browser_searchresults
+        - listitem [ref=f1e555]:
+          - link "Browser Extensions" [ref=f1e556] [cursor=pointer]:
+            - /url: /duckduckgo-help-pages/desktop/adding-duckduckgo-to-your-browser/
+      - list [ref=f1e557]:
+        - listitem [ref=f1e558]: More From DuckDuckGo
+        - listitem [ref=f1e559]:
+          - generic [ref=f1e562]:
+            - button "Dismiss promotion" [ref=f1e563] [cursor=pointer]
+            - generic [ref=f1e566]:
+              - paragraph [ref=f1e568]:
+                - strong [ref=f1e569]: Upgrade to our Private Browser
+              - paragraph [ref=f1e570]: Fast. Secure. Free.
+            - link "Download Browser" [ref=f1e571] [cursor=pointer]:
+              - /url: /windows
+        - listitem [ref=f1e574]:
+          - link "Duck.ai" [ref=f1e575] [cursor=pointer]:
+            - /url: https://duck.ai
+        - listitem [ref=f1e576]:
+          - link "Email Protection" [ref=f1e577] [cursor=pointer]:
+            - /url: /email
+        - listitem [ref=f1e578]:
+          - link "Newsletter" [ref=f1e579] [cursor=pointer]:
+            - /url: /newsletter
+        - listitem [ref=f1e580]:
+          - link "Blog" [ref=f1e581] [cursor=pointer]:
+            - /url: /blog
+        - listitem [ref=f1e582]:
+          - link "Podcast" [ref=f1e583] [cursor=pointer]:
+            - /url: https://insideduckduckgo.substack.com/?showWelcome=true
+        - listitem [ref=f1e584]:
+          - link "Collaborations" [ref=f1e585] [cursor=pointer]:
+            - /url: /collaborations
+      - list [ref=f1e586]:
+        - listitem [ref=f1e587]: Learn More
+        - listitem [ref=f1e588]:
+          - link "What’s New" [ref=f1e589] [cursor=pointer]:
+            - /url: /updates
+        - listitem [ref=f1e590]:
+          - link "Compare Privacy" [ref=f1e591] [cursor=pointer]:
+            - /url: /compare-privacy
+        - listitem [ref=f1e592]:
+          - link "About Our Browser" [ref=f1e593] [cursor=pointer]:
+            - /url: /app
+        - listitem [ref=f1e594]:
+          - link "About DuckDuckGo" [ref=f1e595] [cursor=pointer]:
+            - /url: /about
+      - list [ref=f1e596]:
+        - listitem [ref=f1e597]: Other Resources
+        - listitem [ref=f1e598]:
+          - link "Help" [ref=f1e599] [cursor=pointer]:
+            - /url: /duckduckgo-help-pages
+        - listitem [ref=f1e600]:
+          - link "Community" [ref=f1e601] [cursor=pointer]:
+            - /url: https://www.reddit.com/r/duckduckgo/
+        - listitem [ref=f1e602]:
+          - link "Careers" [ref=f1e603] [cursor=pointer]:
+            - /url: /careers
+        - listitem [ref=f1e604]:
+          - link "Privacy Policy" [ref=f1e605] [cursor=pointer]:
+            - /url: /privacy
+        - listitem [ref=f1e606]:
+          - link "Terms of Service" [ref=f1e607] [cursor=pointer]:
+            - /url: /terms
+        - listitem [ref=f1e608]:
+          - link "Press Kit" [ref=f1e609] [cursor=pointer]:
+            - /url: /press
+        - listitem [ref=f1e610]:
+          - link "Advertise on Search" [ref=f1e611] [cursor=pointer]:
+            - /url: /duckduckgo-help-pages/company/advertise-on-duckduckgo-search
+  - generic [ref=f1e718]:
+    - generic [ref=f1e737]:
+      - heading [level=3] [ref=f1e738]:
+        - strong [ref=f1e739]: Get our Windows browser
+      - paragraph [ref=f1e740]: Protect your data as you search, browse, and use AI.
+    - link "Download" [ref=f1e741] [cursor=pointer]:
+      - /url: https://duckduckgo.com/windows?origin=funnel_browser_searchresults__footercard
+  - button "Share Feedback" [ref=f1e617] [cursor=pointer]

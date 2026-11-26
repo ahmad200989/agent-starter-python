@@ -1,0 +1,34 @@
+{
+  "browser": {
+    "browserName": "chromium",
+    "isolated": true
+  },
+  "capabilities": [
+    "network",
+    "storage",
+    "testing",
+    "pdf",
+    "devtools",
+    "config"
+  ],
+  "timeouts": {
+    "action": 8000,
+    "navigation": 30000,
+    "settle": 300
+  },
+  "imageResponses": "omit",
+  "network": {
+    "blockedOrigins": [
+      "http://169.254.169.254",
+      "http://metadata.google.internal",
+      "http://metadata.goog"
+    ]
+  },
+  "allowUnrestrictedFileAccess": false,
+  "console": {
+    "level": "warning"
+  },
+  "snapshot": {
+    "mode": "full"
+  }
+}
