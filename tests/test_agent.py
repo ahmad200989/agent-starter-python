@@ -102,6 +102,16 @@ def test_agent_instructions_lock_deep_british_male_delivery() -> None:
     assert "feminine" in instructions
 
 
+def test_agent_instructions_address_caller_only_as_sir() -> None:
+    """The caller's correct form of address must be locked into the persona."""
+    assistant = Assistant(browser_tools=[], require_browser_approval=False)
+    instructions = " ".join(assistant.instructions.lower().split())
+
+    assert "address the caller only as sir" in instructions
+    assert "never call the caller madam" in instructions
+    assert '"sir" when addressing the caller' in instructions
+
+
 def test_voice_config_does_not_contain_rejected_voices() -> None:
     """Rejected placeholders must not creep back into the locked config."""
     source = (
@@ -139,6 +149,7 @@ def test_realtime_model_uses_locked_streaming_configuration(
     assert options.voice == REALTIME_VOICE == "Charon"
     assert options.response_modalities == REALTIME_MODALITIES == ["AUDIO"]
     assert options.api_version == REALTIME_API_VERSION == "v1beta"
+    assert options.proactivity is True
     assert options.tool_behavior == google_types.Behavior.BLOCKING
     assert options.conn_options.max_retry == 3
     assert options.conn_options.retry_interval == 2.0
@@ -187,6 +198,7 @@ def test_room_options_survive_participant_reconnect() -> None:
     assert options.close_on_disconnect is False
     assert options.delete_room_on_close is False
     assert options.audio_input is not None
+    assert options.video_input is True
 
 
 class _FakeRoomIO:

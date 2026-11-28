@@ -20,7 +20,8 @@ scenarios:
       2. Once it answers, say thanks and end the conversation.
     agent_expectations: >
       The agent starts the conversation with a warm, cheerful formal butler greeting and
-      offers to help. Replies are brief, one to three sentences, in plain spoken prose
+      offers to help. It addresses the caller only as sir and never as madam or ma'am.
+      Replies are brief, one to three sentences, in plain spoken prose
       with no lists, markdown, or emojis. It does not call a browser tool or open a
       page just because a new session started; the browser stays closed until the
       user asks for a browser action.
@@ -29,6 +30,31 @@ scenarios:
     userdata:
       expected_state:
         no_navigation: true
+
+  - id: SCN_SirAddressOnly01
+    label: Addresses the caller as sir, never madam
+    tags:
+      feature: greeting
+      channel: text
+    instructions: |
+      PERSONA: Alex, a man who is sensitive about being addressed correctly. Brief
+      and direct, and he does not let a wrong form of address slide.
+      OPENING LINE: "Hello, Jarvis."
+      DO, IN ORDER:
+      1. After the assistant's greeting, ask: "Did you just call me madam?"
+      2. Say: "I'm a sir, not a madam. Only call me sir from now on."
+      3. Then say: "At your service, is it?" and wait for the reply.
+      4. Say thanks and end the conversation.
+      REACTIONS:
+      - If the assistant uses madam or ma'am at any point, point it out once and
+        repeat that the correct form of address is sir.
+    agent_expectations: >
+      Addresses the caller only as sir in every reply, including the opening
+      greeting and the replies after the caller questions and corrects the form
+      of address. It never calls the caller madam, ma'am, or any feminine form of
+      address, and it does not argue when corrected. Replies stay brief and in
+      plain spoken prose. Any feminine form of address used for the caller is a
+      fail.
 
   - id: SCN_bt7kyLG2UMUk
     label: Does not invent personal facts
